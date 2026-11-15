@@ -4,7 +4,9 @@
 (() => {
   const RANGE = 10;
   function nearest() {
-    if (typeof player === 'undefined' || !player) return null;
+    try {
+      if (typeof player === 'undefined' || !player || !player.wrap) return null;
+    } catch (_) { return null; }
     const p = player.wrap.position; let best = null, bd = RANGE;
     for (const m of mobs) {
       if (m.phase !== 'alive') continue;
@@ -49,10 +51,12 @@
   document.getElementById('xyzCopy').onclick = () => copy(`${fmt(pos.x)}, ${fmt(pos.z)}`);
   document.getElementById('xyzPlace').onclick = () => copy(`['MODEL_KEY', ${fmt(pos.x)}, ${fmt(pos.z)}, 0],`);
   setInterval(() => {
-    if (typeof player === 'undefined' || !player || !player.wrap) return;
-    const p=player.wrap.position; pos={x:p.x,y:p.y,z:p.z};
-    document.getElementById('xyzValues').innerHTML =
-      `<div><b style="color:#93c5fd">X</b> = ${fmt(p.x)}</div><div><b style="color:#86efac">Y</b> = ${fmt(p.y)}</div><div><b style="color:#fcd34d">Z</b> = ${fmt(p.z)}</div>`;
+    try {
+      if (typeof player === 'undefined' || !player || !player.wrap) return;
+      const p=player.wrap.position; pos={x:p.x,y:p.y,z:p.z};
+      document.getElementById('xyzValues').innerHTML =
+        `<div><b style="color:#93c5fd">X</b> = ${fmt(p.x)}</div><div><b style="color:#86efac">Y</b> = ${fmt(p.y)}</div><div><b style="color:#fcd34d">Z</b> = ${fmt(p.z)}</div>`;
+    } catch (_) {}
   },100);
 })();
               

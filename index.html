@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Island Fruits — Phase 1</title>
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #6fb7e8; touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #6fb7e8; touch-action: none; user-select: none; -webkit-user-select: none; font-family: system-ui, sans-serif; }
   #c { width: 100%; height: 100%; display: block; outline: none; }
-  #zone { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); background: rgba(20,30,50,.6); color: #fff; padding: 6px 16px; border-radius: 20px; font-size: 15px; }
-  #joy { position: fixed; left: calc(env(safe-area-inset-left, 0px) + 28px); bottom: calc(env(safe-area-inset-bottom, 0px) + 36px); width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.22); border: 2px solid rgba(255,255,255,.55); touch-action: none; }
+  #zone { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 50%; transform: translateX(-50%); background: rgba(20,30,50,.6); color: #fff; padding: 6px 16px; border-radius: 20px; font-size: 15px; z-index: 15; }
+  #joy { position: fixed; left: calc(env(safe-area-inset-left, 0px) + 28px); bottom: calc(env(safe-area-inset-bottom, 0px) + 36px); width: 130px; height: 130px; border-radius: 50%; background: rgba(255,255,255,.22); border: 2px solid rgba(255,255,255,.55); touch-action: none; z-index: 15; }
   #knob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255,255,255,.8); }
-  #log { display: none; position: fixed; left: 8px; right: 8px; top: 50px; max-height: 35%; overflow: auto; background: rgba(120,0,0,.8); color: #fff; font: 12px/1.4 monospace; padding: 8px; border-radius: 8px; white-space: pre-wrap; }
-  #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1d2b3f; color: #fff; font-size: 18px; }
+  #log { display: none; position: fixed; left: 8px; right: 8px; top: 50px; max-height: 45%; overflow: auto; background: rgba(120,0,0,.88); color: #fff; font: 12px/1.4 monospace; padding: 8px; border-radius: 8px; white-space: pre-wrap; z-index: 999; }
+  #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #1d2b3f; color: #fff; font-size: 18px; z-index: 500; }
 </style>
 </head>
 <body>
@@ -20,6 +20,28 @@
 <div id="joy"><div id="knob"></div></div>
 <div id="log"></div>
 <div id="load">กำลังโหลดเกาะ…</div>
+<script>
+(() => {
+  const showErr = msg => {
+    const l = document.getElementById('log');
+    if (l) { l.style.display = 'block'; l.textContent += msg + '\n'; }
+    const ld = document.getElementById('load');
+    if (ld) ld.style.display = 'none';
+  };
+  window.addEventListener('error', e => {
+    if (e && e.target && e.target.tagName === 'SCRIPT') {
+      if ((e.target.src || '').includes('cdn.jsdelivr.net/npm/babylonjs')) return;
+      showErr('โหลดสคริปต์ไม่สำเร็จ: ' + (e.target.src || 'unknown'));
+    } else if (e && e.message) {
+      showErr('Error: ' + e.message);
+    }
+  }, true);
+  window.addEventListener('unhandledrejection', e => {
+    const r = e && e.reason;
+    showErr('Async Error: ' + (r && r.message ? r.message : String(r || 'unknown')));
+  });
+})();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@7.0.0/babylon.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@7.0.0/babylonjs.loaders.min.js"></script>
 <script src="config.js"></script>
@@ -33,6 +55,37 @@
   <script src="src/sunset-sky.js"></script>
   <script src="src/player-stats.js"></script>
 <script src="src/player-stats-ui.js"></script>
-<script src="game.js"></script>
+<script>
+(() => {
+  const loadScript = src => new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = res;
+    s.onerror = () => rej(new Error('Failed to load ' + src));
+    document.body.appendChild(s);
+  });
+  async function boot() {
+    if (typeof BABYLON === 'undefined') {
+      await loadScript('https://unpkg.com/babylonjs@7.0.0/babylon.js');
+    }
+    if (typeof BABYLON !== 'undefined' && (!BABYLON.SceneLoader || !BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb'))) {
+      await loadScript('https://unpkg.com/babylonjs-loaders@7.0.0/babylonjs.loaders.min.js');
+    }
+    await loadScript('game.js');
+  }
+  if (typeof BABYLON !== 'undefined' && BABYLON.SceneLoader && BABYLON.SceneLoader.IsPluginForExtensionAvailable('.glb')) {
+    const s = document.createElement('script');
+    s.src = 'game.js';
+    document.body.appendChild(s);
+  } else {
+    boot().catch(e => {
+      const l = document.getElementById('log');
+      if (l) { l.style.display = 'block'; l.textContent += (e && e.message ? e.message : String(e)) + '\n'; }
+      const ld = document.getElementById('load');
+      if (ld) ld.style.display = 'none';
+    });
+  }
+})();
+</script>
 </body>
 </html>

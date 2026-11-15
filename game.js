@@ -1,14 +1,36 @@
 // ===== game.js — พื้นหลายระดับ + ทางลาด + ชนหน้าผา/ของ + มอนสเตอร์มีชีวิต =====
+if (typeof BABYLON === 'undefined') {
+  const l = document.getElementById('log');
+  if (l) { l.style.display = 'block'; l.textContent += 'โหลด Babylon.js ไม่สำเร็จ — กรุณารีเฟรชหน้าเว็บ\n'; }
+  const ld = document.getElementById('load');
+  if (ld) ld.style.display = 'none';
+  throw new Error('BABYLON is not loaded');
+}
 const B = BABYLON;
 const $ = id => document.getElementById(id);
-const log = m => { const l = $('log'); l.style.display = 'block'; l.textContent += m + '\n'; };
+const log = m => { const l = $('log'); if (l) { l.style.display = 'block'; l.textContent += m + '\n'; } };
 // ระบบ HP อยู่ใน src/health.js (+ src/events.js) — ถ้าลืมใส่ <script> เกมยังเปิดได้ แต่จะไม่มีระบบ HP
 const _HP = (typeof Health !== 'undefined' ? Health : null) || (log('ไม่พบ src/health.js — ตรวจ <script> ใน index.html (ต้องมาก่อน game.js)'), null);
 const Cb = (typeof Combat !== 'undefined' ? Combat : null) || (log('ไม่พบ src/combat.js — ตรวจ <script> ใน index.html (ต้องมาก่อน game.js)'), null);
 const Hx = _HP || { init() {}, register() {}, update() {}, damage() {} };
 
-const engine = new B.Engine($('c'), false, { stencil: false });
-engine.setHardwareScalingLevel(CFG.scale || 1);   // ลดพิกเซลที่ต้องวาด
+const canvasEl = $('c');
+let engine;
+try {
+  try {
+    engine = new B.Engine(canvasEl, false, { stencil: false, alpha: false, failIfMajorPerformanceCaveat: false });
+  } catch (_) {
+    engine = new B.Engine(canvasEl, false, { stencil: false, alpha: false, failIfMajorPerformanceCaveat: false, disableWebGL2Support: true });
+  }
+} catch (err) {
+  log('ไม่สามารถเปิด WebGL ได้: ' + (err && err.message ? err.message : err));
+  const ld = $('load'); if (ld) ld.style.display = 'none';
+  throw err;
+}
+if (canvasEl) {
+  canvasEl.addEventListener('webglcontextlost', e => { e.preventDefault(); log('WebGL context lost — กำลังกู้คืน...'); });
+}
+engine.setHardwareScalingLevel((typeof CFG !== 'undefined' && CFG.scale) || 1);   // ลดพิกเซลที่ต้องวาด
 const scene = new B.Scene(engine);
 
 scene.clearColor = new B.Color4(0.38, 0.27, 0.39, 1);
@@ -38,7 +60,7 @@ const Display = (() => {
   // แคนวาสเต็มหน้าต่าง ไม่เลื่อน ไม่ซูม (ใช้ dvh กันแถบ URL บนมือถือบังจอ)
   const st = document.createElement('style');
   st.textContent = 'html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000;overscroll-behavior:none;touch-action:none}'
-    + '#c{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none}';
+    + '#c{position:fixed;left:0;top:0;width:100%;height:100%;width:100vw;height:100vh;height:100dvh;display:block;touch-action:none;outline:none}';
   document.head.appendChild(st);
   const meta = (n, c) => { let m = document.querySelector('meta[name="' + n + '"]'); if (!m) { m = document.createElement('meta'); m.name = n; document.head.appendChild(m); } m.content = c; };
   meta('viewport', 'width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover');
@@ -86,6 +108,9 @@ const Display = (() => {
   addEventListener('orientationchange', () => setTimeout(layout, 150));   // ค่าขนาดจอยังไม่อัปเดตทันทีตอนหมุน
   document.addEventListener('fullscreenchange', layout); document.addEventListener('webkitfullscreenchange', layout);
   if (window.visualViewport) visualViewport.addEventListener('resize', layout);
+  if (typeof ResizeObserver !== 'undefined' && canvasEl) {
+    try { new ResizeObserver(layout).observe(canvasEl); } catch (e) {}
+  }
   layout();
   return api;
 })();
@@ -98,13 +123,25 @@ function attachLighting() {   // ต่อพื้นรับเงา + ล�
   if (typeof LIGHTING_CONFIG === 'undefined' || (LIGHTING_CONFIG.receivers || {}).terrain !== false) Lt.addReceiver(ter);
   ltQueue.splice(0).forEach(a => Lt.register(...a));
 }
-if (Lt) Lt.init(scene, { B, engine, log });
-else {
-  new B.HemisphericLight('h', new B.Vector3(0.3, 1, -0.2), scene).intensity = 0.95;
-  const sun = new B.DirectionalLight('s', new B.Vector3(-0.4, -1, 0.5), scene); sun.intensity = 0.55;
+function initFallbackLights() {
+  if (!scene.lights.some(l => l instanceof B.HemisphericLight)) {
+    new B.HemisphericLight('h', new B.Vector3(0.3, 1, -0.2), scene).intensity = 0.95;
+  }
+  if (!scene.lights.some(l => l instanceof B.DirectionalLight)) {
+    const sun = new B.DirectionalLight('s', new B.Vector3(-0.4, -1, 0.5), scene); sun.intensity = 0.55;
+  }
+}
+if (Lt) {
+  try { Lt.init(scene, { B, engine, log }); }
+  catch (err) { console.warn('[lighting] init failed, using fallback lights', err); Lt = null; initFallbackLights(); }
+} else {
+  initFallbackLights();
   ltPending = true;
   const s = document.createElement('script'); s.src = 'src/lighting.js';
-  s.onload = () => { Lt = Lighting; ltPending = false; Lt.init(scene, { B, engine, log }); attachLighting(); console.info('[lighting] โหลด src/lighting.js ให้อัตโนมัติ — แนะนำเพิ่ม <script src="src/lighting.js"></script> ใน index.html'); };
+  s.onload = () => {
+    try { Lt = Lighting; ltPending = false; Lt.init(scene, { B, engine, log }); attachLighting(); console.info('[lighting] โหลด src/lighting.js ให้อัตโนมัติ — แนะนำเพิ่ม <script src="src/lighting.js"></script> ใน index.html'); }
+    catch (err) { console.warn('[lighting] init failed, using fallback lights', err); Lt = null; ltQueue.length = 0; }
+  };
   s.onerror = () => { ltPending = false; ltQueue.length = 0; log('โหลด src/lighting.js ไม่ได้ (404?) — ใช้แสงเดิม ไม่มีเงา ตรวจว่าไฟล์อยู่ที่ src/lighting.js'); };
   document.head.appendChild(s);
 }
@@ -292,7 +329,8 @@ async function spawn(key, x, z, heading = 0, tag, dy = 0) {
   wrap.position.set(x, Math.max(heightAt(x, z), -1.1) + dy + (p.dy || 0), z);
   const fo = CFG.faceOffset + (p.fo || 0);
   wrap.rotation.y = heading + fo;
-  const out = { wrap, tag, key, fo, play() {}, pause() {}, resume() {} };
+  const noopAnim = { state: () => null, has: () => false, exact: () => false, list: () => [], busy: () => false, loco() {}, act: () => false, reset() {}, tick() {}, dash: () => false };
+  const out = { wrap, tag, key, fo, play() {}, pause() {}, resume() {}, anim: noopAnim, dash: () => false, getSlot: () => null, findSlot: () => null };
   out.home = { x, z };          // จุดเกิด — ใช้เป็นเส้นสำหรับเดินกลับ
   out.homeRot = heading;        // ทิศหันหน้าเดิม
   out.heading = heading;
@@ -707,7 +745,8 @@ function update() {
   updateCam(p); if ((frameCount++ & 3) === 0) fadeProps(p);
   if (Lt) Lt.update(dt, focus);   // กรอบเงาตามกล้อง
   const z = ZONES.find(z => Math.hypot(p.x - z.x, p.z - z.z) < z.r);
-  $('zone').textContent = z ? z.name : 'ลานกลางเกาะ';
+  const zoneEl = $('zone');
+  if (zoneEl) zoneEl.textContent = z ? z.name : 'ลานกลางเกาะ';
 }
 
 // ---------- ของบังกล้อง → โปร่งใส ----------
@@ -736,7 +775,20 @@ function fadeProps(p) {
   if (typeof PlayerStats !== 'undefined') PlayerStats.init({ Health: _HP, Stamina: window.Stamina, cfg: CFG.playerStats || {} });   // สถิติผู้เล่น (src/player-stats.js) — ต้องหลัง bindPlayer
   if (typeof PlayerStatsUI !== 'undefined' && typeof PlayerStats !== 'undefined') PlayerStatsUI.init(PlayerStats, CFG.playerStats || {});   // ปุ่ม More + popup (src/player-stats-ui.js)
   updateCam(player.wrap.position, true);
-  engine.runRenderLoop(() => { if (!Display.blocked) update(); scene.render(); });   // แนวตั้งบนมือถือ → พักเกมไว้
+  let renderErrLogged = false;
+  engine.runRenderLoop(() => {
+    if (engine.getRenderWidth() === 0 || engine.getRenderHeight() === 0) engine.resize();
+    try {
+      if (!Display.blocked) update();
+    } catch (e) {
+      if (!renderErrLogged) { renderErrLogged = true; console.error('[update]', e); log('Update error: ' + e.message); }
+    }
+    try {
+      scene.render();
+    } catch (e) {
+      if (!renderErrLogged) { renderErrLogged = true; console.error('[render]', e); log('Render error: ' + e.message); }
+    }
+  });   // แนวตั้งบนมือถือ → พักเกมไว้
   $('load').style.display = 'none';
   const cellProps = [];
   for (let i = 0; i < ROWS; i++) for (let c = 0; c < COLS; c++) {
@@ -746,7 +798,6 @@ function fadeProps(p) {
   }
   const all = [...PLACE, ...cellProps, ...perimeterFence(), ...expandScatter()];
   all.sort((a, b) => Math.hypot(a[1], a[2]) - Math.hypot(b[1], b[2]));   // ใกล้จุดเกิดก่อน
-  new Set(all.map(a => PREFABS[a[0]].f)).forEach(f => load(f));            // เริ่มโหลดไฟล์โมเดลทุกแบบพร้อมกัน (1 ไฟล์ = โหลดครั้งเดียว)
   for (let k = 0; k < all.length; k += 12) {
     await Promise.all(all.slice(k, k + 12).map(a => spawn(...a)));
     await new Promise(r => setTimeout(r, 0));                              // ปล่อยเฟรมให้เรนเดอร์/ขยับได้

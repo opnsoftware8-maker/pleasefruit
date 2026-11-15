@@ -2,7 +2,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = 3000;
+const PORT = process.env.NGINX_PORT
+  ? Number(process.env.DEFAULT_APP_PORT || 3000)
+  : Number(process.env.PORT || 3000);
 const HOST = '0.0.0.0';
 const ROOT = __dirname;
 
@@ -35,24 +37,37 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const parsedUrl = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-  let pathname = decodeURIComponent(parsedUrl.pathname);
-  if (pathname === '/') pathname = '/index.html';
+  let pathname = '/';
+  try {
+    const safeUrl = (req.url || '/').replace(/^\/+/, '/');
+    const parsedUrl = new URL(safeUrl, 'http://localhost');
+    pathname = decodeURIComponent(parsedUrl.pathname || '/');
+  } catch (e) {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return;
+  }
 
-  const filePath = path.join(ROOT, pathname.replace(/^\/+/, ''));
+  if (!pathname || /^\/+$/.test(pathname)) pathname = '/index.html';
+
+  const filePath = path.resolve(ROOT, pathname.replace(/^\/+/, ''));
 
   // Prevent path traversal
-  if (!filePath.startsWith(ROOT)) {
+  if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
     res.end('Forbidden');
     return;
   }
 
   function resolveFile(targetPath) {
-    if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) return targetPath;
+    try {
+      if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) return targetPath;
+    } catch (e) {}
     if (targetPath.includes('/Textures/')) {
       const alt = targetPath.replace(/\/Textures\//, '/');
-      if (fs.existsSync(alt) && fs.statSync(alt).isFile()) return alt;
+      try {
+        if (fs.existsSync(alt) && fs.statSync(alt).isFile()) return alt;
+      } catch (e) {}
     }
     if (path.basename(targetPath).toLowerCase() === 'colormap.png') {
       for (const d of ['camp', 'platform', 'pirate', 'survivekit']) {
@@ -88,31 +103,65 @@ const server = http.createServer((req, res) => {
     const actualPath = effectivePath;
     const ext = path.extname(actualPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+    const cacheControl = (ext === '.html' || ext === '.js' || ext === '.mjs' || ext === '.css')
+      ? 'no-store, no-cache, must-revalidate'
+      : 'no-cache';
+
+    const pipeFile = (opts) => {
+      if (req.method === 'HEAD') {
+        res.end();
+        return;
+      }
+      const stream = fs.createReadStream(actualPath, opts);
+      stream.on('error', () => {
+        if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'text/plain' });
+        if (!res.writableEnded) res.end();
+      });
+      res.on('close', () => stream.destroy());
+      stream.pipe(res);
+    };
 
     // Support HTTP Range requests (crucial for big GLB/GLTF assets)
     const range = req.headers.range;
-    if (range) {
-      const parts = range.replace(/bytes=/, '').split('-');
-      const start = parseInt(parts[0], 10);
-      const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
-      const chunksize = (end - start) + 1;
-      const stream = fs.createReadStream(actualPath, { start, end });
+    if (range && stats.size > 0 && /^bytes=\d*-\d*$/i.test(range.trim())) {
+      const parts = range.trim().replace(/^bytes=/i, '').split('-');
+      let start = parts[0] === '' ? NaN : parseInt(parts[0], 10);
+      let end = parts[1] === '' ? NaN : parseInt(parts[1], 10);
 
+      if (Number.isNaN(start) && !Number.isNaN(end)) {
+        start = Math.max(0, stats.size - end);
+        end = stats.size - 1;
+      } else {
+        if (Number.isNaN(start)) start = 0;
+        if (Number.isNaN(end) || end >= stats.size) end = stats.size - 1;
+      }
+
+      if (start < 0 || start >= stats.size || end < start) {
+        res.writeHead(416, {
+          'Content-Range': `bytes */${stats.size}`,
+          'Accept-Ranges': 'bytes'
+        });
+        res.end();
+        return;
+      }
+
+      const chunksize = (end - start) + 1;
       res.writeHead(206, {
         'Content-Range': `bytes ${start}-${end}/${stats.size}`,
         'Accept-Ranges': 'bytes',
         'Content-Length': chunksize,
-        'Content-Type': contentType
+        'Content-Type': contentType,
+        'Cache-Control': cacheControl
       });
-      stream.pipe(res);
+      pipeFile({ start, end });
     } else {
       res.writeHead(200, {
         'Content-Length': stats.size,
         'Content-Type': contentType,
         'Accept-Ranges': 'bytes',
-        'Cache-Control': 'no-cache'
+        'Cache-Control': cacheControl
       });
-      fs.createReadStream(actualPath).pipe(res);
+      pipeFile();
     }
   });
 });

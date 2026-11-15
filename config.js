@@ -492,7 +492,7 @@ const PREFABS = {
 // ===== หมู่บ้านในโซน NPC / สุ่มผล — KayKit Medieval Hexagon (assets/mediavalbuid) + Platformer/SurviveKit บางชิ้น =====
 // ถ้าอาคารเล็ก/ใหญ่เกินไป แก้เลข s (สเกล) ตรงนี้ที่เดียว  |  r = รัศมีชน
 Object.assign(PREFABS, {
-  bHomeA:{f:'mediavalbuid/building_home_A_blue.gltf',s:8,r:10
+  bHomeA:{f:'mediavalbuid/building_home_A_blue.gltf',s:8,r:10},
   bHomeB:{f:'mediavalbuid/building_home_B_blue.gltf',s:8,r:10},
   bTavern:{f:'mediavalbuid/building_tavern_blue.gltf',s:8,r:10},
   bMarket:{f:'mediavalbuid/building_market_blue.gltf',s:2.7,r:3.8},
