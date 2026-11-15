@@ -48,14 +48,45 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  fs.stat(filePath, (err, stats) => {
+  function resolveFile(targetPath) {
+    if (fs.existsSync(targetPath) && fs.statSync(targetPath).isFile()) return targetPath;
+    if (targetPath.includes('/Textures/')) {
+      const alt = targetPath.replace(/\/Textures\//, '/');
+      if (fs.existsSync(alt) && fs.statSync(alt).isFile()) return alt;
+    }
+    if (path.basename(targetPath).toLowerCase() === 'colormap.png') {
+      for (const d of ['camp', 'platform', 'pirate', 'survivekit']) {
+        const alt = path.join(ROOT, 'assets/world', d, 'colormap.png');
+        if (fs.existsSync(alt)) return alt;
+      }
+    }
+    try {
+      const dir = path.dirname(targetPath);
+      const base = path.basename(targetPath).toLowerCase();
+      if (fs.existsSync(dir)) {
+        const match = fs.readdirSync(dir).find(f => f.toLowerCase() === base);
+        if (match) return path.join(dir, match);
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  const effectivePath = resolveFile(filePath);
+  if (!effectivePath) {
+    res.writeHead(404, { 'Content-Type': 'text/plain' });
+    res.end('Not Found');
+    return;
+  }
+
+  fs.stat(effectivePath, (err, stats) => {
     if (err || !stats.isFile()) {
       res.writeHead(404, { 'Content-Type': 'text/plain' });
       res.end('Not Found');
       return;
     }
 
-    const ext = path.extname(filePath).toLowerCase();
+    const actualPath = effectivePath;
+    const ext = path.extname(actualPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
 
     // Support HTTP Range requests (crucial for big GLB/GLTF assets)
@@ -65,7 +96,7 @@ const server = http.createServer((req, res) => {
       const start = parseInt(parts[0], 10);
       const end = parts[1] ? parseInt(parts[1], 10) : stats.size - 1;
       const chunksize = (end - start) + 1;
-      const stream = fs.createReadStream(filePath, { start, end });
+      const stream = fs.createReadStream(actualPath, { start, end });
 
       res.writeHead(206, {
         'Content-Range': `bytes ${start}-${end}/${stats.size}`,
@@ -81,7 +112,7 @@ const server = http.createServer((req, res) => {
         'Accept-Ranges': 'bytes',
         'Cache-Control': 'no-cache'
       });
-      fs.createReadStream(filePath).pipe(res);
+      fs.createReadStream(actualPath).pipe(res);
     }
   });
 });
