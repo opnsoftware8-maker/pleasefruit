@@ -45,17 +45,35 @@
 </script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs@7.0.0/babylon.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/babylonjs-loaders@7.0.0/babylonjs.loaders.min.js"></script>
-<script src="config.js"></script>
-<script src="src/events.js"></script>
-<script src="src/health.js"></script>
+<script src="config/core.js"></script>
+<script src="config/world-models.js"></script>
+<script src="config/monster-models.js"></script>
+<script src="config/monster-ai.js"></script>
+<script src="config/island.js"></script>
+<script src="src/core/events.js"></script>
+<script src="src/core/display.js"></script>
+<script src="src/core/loader.js"></script>
+<script src="src/island/terrain.js"></script>
+<script src="src/island/lighting.js"></script>
+<script src="src/island/sunset-sky.js"></script>
+<script src="src/monster/monster-models.js"></script>
+<script src="src/monster/monster-system.js"></script>
+<script src="src/monster/monster-health.js"></script>
+<script src="src/player/player-anim.js"></script>
+<script src="src/player/player-health.js"></script>
+<script src="src/player/player-system.js"></script>
+<script src="src/player/player-stats.js"></script>
+<script src="src/player/player-stats-ui.js"></script>
+<script src="src/fx/fx-core.js"></script>
+<script src="src/fx/fx-dagger.js"></script>
+<script src="src/fx/fx-sword.js"></script>
+<script src="src/fx/fx-dual-axe.js"></script>
+<script src="src/combat/skill-ui.js"></script>
+<script src="src/combat/combat-core.js"></script>
+<script src="src/combat/weapon-dagger.js"></script>
+<script src="src/combat/weapon-sword.js"></script>
+<script src="src/combat/weapon-dual-axe.js"></script>
 <script src="src/debug.js"></script>
-  <script src="src/skill-effects.js"></script>
-  <script src="src/skill-ui.js"></script>
-  <script src="src/combat.js"></script>
-  <script src="src/lighting.js"></script>
-  <script src="src/sunset-sky.js"></script>
-  <script src="src/player-stats.js"></script>
-<script src="src/player-stats-ui.js"></script>
 <script>
 (() => {
   const loadScript = src => new Promise((res, rej) => {

@@ -1,0 +1,50 @@
+const MOB_AI = {
+  rogue: { aggro: 4.5, leash: 8, hp: 60 },
+  barbarian: { aggro: 6, leash: 10, hp: 120 },
+  dummy: { aggro: 16.5, leash: 27, hp: 250 },
+  speed: 3.5,
+  turn: 10,
+  respawn: 3
+};
+
+const T = (aggro, leash, hp, speed, reach) => ({ aggro, leash, hp, speed, reach });
+
+Object.assign(MOB_AI, {
+  pink: T(4, 8, 30),
+  gblob: T(4, 8, 35),
+  fish: T(3.5, 7, 25),
+  birb: T(4.5, 8, 30),
+  pigeon: T(4.5, 8, 30),
+  spiky: T(5, 9, 70),
+  mushE: T(5, 9, 90),
+  cactoro: T(5, 9, 80),
+  alien: T(5, 9, 75),
+  orcB: T(5, 9, 90),
+  ninjaB: T(5.5, 10, 110),
+  wizard: T(6, 10, 100),
+  ghost: T(5.5, 10, 90),
+  ghostSkull: T(6, 10, 110),
+  demonF: T(6, 11, 130),
+  hywirl: T(5.5, 10, 100),
+  squidle: T(5.5, 10, 100),
+  glub: T(5, 9, 80),
+  goleling: T(5, 9, 140),
+  yeti: T(6.5, 11, 220),
+  orcL: T(6, 10.5, 170),
+  ninjaL: T(6.5, 11, 160),
+  cactoroL: T(6, 10.5, 150),
+  alienL: T(6, 10.5, 150),
+  frog: T(5.5, 10, 140),
+  bunny: T(5.5, 10, 130),
+  monkroose: T(6, 10.5, 160),
+  demon: T(8, 13, 700, 3, 2.6),
+  blueDemon: T(8, 13, 700, 3, 2.6),
+  alpakingE: T(8, 14, 500, 3.2, 2.4),
+  armabeeE: T(8, 14, 500, 3.2, 2.4),
+  golelingE: T(8, 14, 550, 3, 2.4),
+  dragonE: T(9, 15, 900, 3.2, 2.8),
+  kingMush: T(9, 15, 2500, 2.6, 3.8),
+  dino: T(9, 15, 1500, 3.2, 3.4),
+  orcSkull: T(9, 15, 1400, 3, 3.2),
+  tribal: T(9, 15, 1300, 3, 3.2)
+});

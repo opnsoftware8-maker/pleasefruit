@@ -1,5 +1,5 @@
-const SCALE = 1;   // ขยาย/ย่อโมเดลทั้งหมด
-const SPREAD = 1;  // ขยาย/ย่อระยะห่าง
+const SCALE = 1;
+const SPREAD = 1;
 
 export async function buildCamp(scene, parent = null) {
   const layout = await (await fetch("assets/world/camp/camp-layout.json")).json();

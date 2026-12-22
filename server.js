@@ -27,7 +27,6 @@ const MIME_TYPES = {
 };
 
 function handleRequest(req, res) {
-  // CORS & Safari headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
 
@@ -52,7 +51,6 @@ function handleRequest(req, res) {
 
   const filePath = path.resolve(ROOT, pathname.replace(/^\/+/, ''));
 
-  // Prevent path traversal
   if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
     res.writeHead(403);
     res.end('Forbidden');
@@ -103,9 +101,10 @@ function handleRequest(req, res) {
     const actualPath = effectivePath;
     const ext = path.extname(actualPath).toLowerCase();
     const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-    const cacheControl = (ext === '.html' || ext === '.js' || ext === '.mjs' || ext === '.css')
+    const isCode = ext === '.html' || ext === '.js' || ext === '.mjs' || ext === '.css';
+    const cacheControl = isCode
       ? 'no-store, no-cache, must-revalidate'
-      : 'no-cache';
+      : 'public, max-age=86400';
 
     const pipeFile = (opts) => {
       if (req.method === 'HEAD') {
@@ -121,7 +120,6 @@ function handleRequest(req, res) {
       stream.pipe(res);
     };
 
-    // Support HTTP Range requests (crucial for big GLB/GLTF assets)
     const range = req.headers.range;
     if (range && stats.size > 0 && /^bytes=\d*-\d*$/i.test(range.trim())) {
       const parts = range.trim().replace(/^bytes=/i, '').split('-');

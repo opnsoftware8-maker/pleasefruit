@@ -1,6 +1,3 @@
-// ===== src/sunset-sky.js — procedural golden-hour sky for Babylon.js =====
-/* Background-only sunset gradient, glowing sun disk and softly-shaped drifting clouds.
-   Gameplay meshes and real-time shadows remain in the 3D scene. */
 (function (root) {
   const vertexShader = `
 #ifdef GL_ES
@@ -21,10 +18,10 @@ precision highp float;
 varying vec3 vDirection;
 uniform vec3 sunDirection;
 uniform float time;
-uniform sampler2D skyTex;   // ภาพท้องฟ้า (PNG) — ใช้เมื่อ useTex = 1
+uniform sampler2D skyTex;
 uniform float useTex;
-uniform float texMode;      // 0 = panorama 360°, 1 = backdrop (ภาพวาดแบนๆ)
-uniform vec4 texView;       // panorama: x = หมุนซ้าย-ขวา (รอบ), z = เลื่อนภาพขึ้น-ลง (rad), w = บีบภาพแนวตั้ง (1 = ปกติ, 4 = เห็นภาพสูงขึ้น 4 เท่าในแถบเดิม) | backdrop: x = ทิศกึ่งกลาง(rad), y = ครึ่งกว้าง(rad), z = มุมก้มเงยที่ขอบล่างภาพ(rad), w = ช่วงสูงของภาพ(rad)
+uniform float texMode;
+uniform vec4 texView;
 uniform vec3 texTint;
 uniform float sunGlow;
 
@@ -58,12 +55,10 @@ void main(void) {
   vec3 sun = normalize(sunDirection);
   float h = d.y;
 
-  // Blue-violet upper sky fading to dusty rose and a golden horizon.
   vec3 color = mix(vec3(0.96, 0.48, 0.29), vec3(0.49, 0.34, 0.48),
                    smoothstep(-0.02, 0.34, h));
   color = mix(color, vec3(0.19, 0.31, 0.51), smoothstep(0.20, 0.83, h));
 
-  // Warm horizon glow and a small, bright setting sun.
   float sunDot = max(dot(d, sun), 0.0);
   float glow = exp(-(1.0 - sunDot) * 13.0);
   float broadGlow = exp(-(1.0 - sunDot) * 3.2);
@@ -74,7 +69,6 @@ void main(void) {
   float sunDisk = smoothstep(0.99925, 0.99982, sunDot);
   color = mix(color, vec3(1.0, 0.86, 0.58), sunDisk);
 
-  // Four-octave noise makes cloud banks; the camera can rotate freely around the sky.
   vec3 cloudPos = d * vec3(4.6, 7.5, 4.6);
   cloudPos.x += time * 0.008;
   cloudPos.z += time * 0.003;
@@ -134,8 +128,6 @@ void main(void) {
     material.backFaceCulling = false;
     material.disableDepthWrite = true;
 
-    // DirectionalLight points the way light rays travel, so the visible sun
-    // is on the opposite side of that vector.
     const sunCfg = (config && config.sun) || {};
     const az = (typeof sunCfg.azimuth === "number" ? sunCfg.azimuth : -90) * Math.PI / 180;
     const el = (typeof sunCfg.elevation === "number" ? sunCfg.elevation : 13) * Math.PI / 180;
@@ -146,14 +138,12 @@ void main(void) {
     ).normalize();
     material.setVector3("sunDirection", direction);
 
-    // ===== ท้องฟ้าจากภาพ PNG (ตั้งที่ LIGHTING_CONFIG.sky; ไม่ตั้ง image = ใช้ท้องฟ้าโค้ดเดิม) =====
     const skyCfg = (config && config.sky) || {};
     material.setFloat("useTex", 0);
     material.setFloat("texMode", 0);
     material.setVector4("texView", new B.Vector4(0, 1, 0, 1));
     material.setColor3("texTint", new B.Color3(1, 1, 1));
     material.setFloat("sunGlow", 0);
-    // ภาพว่าง 1×1 กันเบราว์เซอร์เตือนว่า sampler ไม่มี texture ระหว่างรอโหลด
     const placeholder = B.RawTexture.CreateRGBATexture(new Uint8Array([0, 0, 0, 255]), 1, 1, scene);
     material.setTexture("skyTex", placeholder);
     if (skyCfg.image) {
@@ -164,12 +154,12 @@ void main(void) {
         tex.wrapV = B.Texture.CLAMP_ADDRESSMODE;
         const yaw = (typeof skyCfg.yaw === "number" ? skyCfg.yaw : 0) * deg;
         if (backdrop) {
-          const span = (typeof skyCfg.span === "number" ? skyCfg.span : 140) * deg;        // ภาพกว้างกี่องศา
-          const bottom = (typeof skyCfg.bottom === "number" ? skyCfg.bottom : -4) * deg;   // ขอบล่างของภาพอยู่ที่มุมเงยกี่องศา (0 = ขอบฟ้า)
-          material.setVector4("texView", new B.Vector4(yaw, span / 2, bottom, span / aspect));   // สูง = กว้าง ÷ สัดส่วนภาพ (ภาพไม่เพี้ยน)
+          const span = (typeof skyCfg.span === "number" ? skyCfg.span : 140) * deg;
+          const bottom = (typeof skyCfg.bottom === "number" ? skyCfg.bottom : -4) * deg;
+          material.setVector4("texView", new B.Vector4(yaw, span / 2, bottom, span / aspect));
         } else {
-          const pOff = (typeof skyCfg.pitchOffset === "number" ? skyCfg.pitchOffset : 0) * deg;   // เลื่อนภาพขึ้น(+)/ลง(-) องศา
-          const pScale = typeof skyCfg.pitchScale === "number" ? skyCfg.pitchScale : 1;           // กล้องเห็นท้องฟ้าแถบแคบ → บีบภาพให้เห็นเมฆ/ดวงอาทิตย์มากขึ้น
+          const pOff = (typeof skyCfg.pitchOffset === "number" ? skyCfg.pitchOffset : 0) * deg;
+          const pScale = typeof skyCfg.pitchScale === "number" ? skyCfg.pitchScale : 1;
           material.setVector4("texView", new B.Vector4(yaw / (2 * Math.PI), 1, pOff, pScale));
         }
         const t = skyCfg.tint || [1, 1, 1], br = typeof skyCfg.brightness === "number" ? skyCfg.brightness : 1;

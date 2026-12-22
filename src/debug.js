@@ -1,13 +1,11 @@
-// ===== src/debug.js — ปุ่มทดสอบชั่วคราว (ลบไฟล์นี้ + <script> ของมันได้เลยเมื่อทำระบบโจมตีจริง) =====
-// ปุ่ม K หรือปุ่ม ⚔ บนจอ = ตีมอนที่ใกล้ที่สุดภายใน 10 หน่วย (ดาเมจ 40)
-// ปุ่ม L = ฆ่ามอนที่ใกล้ที่สุดทันที (ทดสอบท่าตาย)
 (() => {
   const RANGE = 10;
   function nearest() {
     try {
       if (typeof player === 'undefined' || !player || !player.wrap) return null;
     } catch (_) { return null; }
-    const p = player.wrap.position; let best = null, bd = RANGE;
+    const p = player.wrap.position;
+    let best = null, bd = RANGE;
     for (const m of mobs) {
       if (m.phase !== 'alive') continue;
       const d = Math.hypot(m.wrap.position.x - p.x, m.wrap.position.z - p.z);
@@ -24,7 +22,6 @@
   b.addEventListener('pointerdown', e => { e.preventDefault(); hit(); });
   document.body.appendChild(b);
 })();
-// ===== PLAYER XYZ OVERLAY =====
 (() => {
   const panel = document.createElement('section');
   panel.style.cssText = 'position:fixed;left:8px;top:52px;z-index:7;width:210px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:10px;border:1px solid #ffffff66;border-radius:10px;background:rgba(10,20,32,.88);color:#fff;font:12px/1.5 system-ui,sans-serif;box-shadow:0 3px 12px #0005;touch-action:none;-webkit-user-select:none;user-select:none';
@@ -34,29 +31,38 @@
   toggle.textContent = '📍 XYZ';
   toggle.style.cssText = 'display:none;position:fixed;left:8px;top:52px;z-index:7;padding:8px;border:1px solid #ffffff66;border-radius:8px;background:#102033dd;color:white';
   document.body.appendChild(toggle);
-  let pos = {x:0,y:0,z:0};
+  let pos = { x: 0, y: 0, z: 0 };
   const fmt = n => Number.isFinite(n) ? n.toFixed(2) : '—';
-  document.getElementById('xyzHide').onclick = () => { panel.style.display='none'; toggle.style.display='block'; };
-  toggle.onclick = () => { panel.style.display='block'; toggle.style.display='none'; };
+  document.getElementById('xyzHide').onclick = () => { panel.style.display = 'none'; toggle.style.display = 'block'; };
+  toggle.onclick = () => { panel.style.display = 'block'; toggle.style.display = 'none'; };
   async function copy(s) {
     try {
       if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(s);
       else {
-        const t=document.createElement('textarea'); t.value=s; t.style.position='fixed'; t.style.left='-9999px';
-        document.body.appendChild(t); t.select(); const ok=document.execCommand('copy'); t.remove(); if(!ok) throw Error();
+        const t = document.createElement('textarea');
+        t.value = s;
+        t.style.position = 'fixed';
+        t.style.left = '-9999px';
+        document.body.appendChild(t);
+        t.select();
+        const ok = document.execCommand('copy');
+        t.remove();
+        if (!ok) throw Error();
       }
-      document.getElementById('xyzMsg').textContent='คัดลอกแล้ว ✓';
-    } catch(e) { document.getElementById('xyzMsg').textContent='คัดลอกไม่ได้ กรุณาจดค่า X,Z'; }
+      document.getElementById('xyzMsg').textContent = 'คัดลอกแล้ว ✓';
+    } catch (e) {
+      document.getElementById('xyzMsg').textContent = 'คัดลอกไม่ได้ กรุณาจดค่า X,Z';
+    }
   }
   document.getElementById('xyzCopy').onclick = () => copy(`${fmt(pos.x)}, ${fmt(pos.z)}`);
   document.getElementById('xyzPlace').onclick = () => copy(`['MODEL_KEY', ${fmt(pos.x)}, ${fmt(pos.z)}, 0],`);
   setInterval(() => {
     try {
       if (typeof player === 'undefined' || !player || !player.wrap) return;
-      const p=player.wrap.position; pos={x:p.x,y:p.y,z:p.z};
+      const p = player.wrap.position;
+      pos = { x: p.x, y: p.y, z: p.z };
       document.getElementById('xyzValues').innerHTML =
         `<div><b style="color:#93c5fd">X</b> = ${fmt(p.x)}</div><div><b style="color:#86efac">Y</b> = ${fmt(p.y)}</div><div><b style="color:#fcd34d">Z</b> = ${fmt(p.z)}</div>`;
     } catch (_) {}
-  },100);
+  }, 100);
 })();
-              
